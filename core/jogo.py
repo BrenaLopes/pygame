@@ -1,4 +1,3 @@
-# jogo.py
 import pygame
 import time
 import random
@@ -17,16 +16,53 @@ from core.sons import (
 from core.tela_game_over import tela_game_over
 import math
 
+class Interface:
+    def __init__(self):
+        self.fonte = pygame.font.SysFont("Arial", 24)
+        self.fonte_aviso = pygame.font.SysFont("Arial", 28, bold=True)
+        self.aviso_inicial_mostrado = False
+        self.tempo_inicio_aviso_tiro = None
 
-def desenhar_barra_vida(tela, vida):
-    largura_barra = 200
-    altura_barra = 20
-    preenchimento = int((vida / 100) * largura_barra)
-    pygame.draw.rect(tela, VERMELHO, (10, 40, largura_barra, altura_barra))
-    pygame.draw.rect(tela, VERDE, (10, 40, preenchimento, altura_barra))
+    def _desenhar_barra_vida(self, tela, vida):
+        largura_barra = 200
+        altura_barra = 20
+        preenchimento = int((vida / 100) * largura_barra)
+        pygame.draw.rect(tela, VERMELHO, (10, 40, largura_barra, altura_barra))
+        pygame.draw.rect(tela, VERDE, (10, 40, preenchimento, altura_barra))
+
+    def atualizar(self, tela, jogador, pontuacao, moedas_coletadas):
+        self._desenhar_barra_vida(tela, jogador.vida)
+        
+        tela.blit(self.fonte.render(f"Pontos: {pontuacao}", True, BRANCO), (10, 10))
+        
+        texto_moedas = self.fonte.render(f'Pomos de ouro: {moedas_coletadas}', True, AMARELO)
+        tela.blit(texto_moedas, (LARGURA - texto_moedas.get_width() - 10, 10))
+
+        if moedas_coletadas < 3:
+            aviso = self.fonte_aviso.render(f'Pegue {3 - moedas_coletadas} pomos de ouro para atirar!', True, DOURADO)
+            tela.blit(aviso, ((LARGURA - aviso.get_width()) // 2, ALTURA - 40))
+        else:
+            if not self.aviso_inicial_mostrado:
+                self.tempo_inicio_aviso_tiro = time.time()
+                self.aviso_inicial_mostrado = True
+
+            tempo_agora = time.time()
+            if self.tempo_inicio_aviso_tiro and tempo_agora - self.tempo_inicio_aviso_tiro <= 15:
+                aviso = self.fonte_aviso.render('Pressione ESPAÇO para atirar!', True, DOURADO)
+                tela.blit(aviso, ((LARGURA - aviso.get_width()) // 2, ALTURA - 40))
+
+        if jogador.tiros_restantes == 0 and time.time() < jogador.cooldown_ativo_ate:
+            cor_balas = VERMELHO
+        else:
+            cor_balas = AMARELO
+
+        texto_balas = self.fonte.render(f'Balas: {jogador.tiros_restantes}/8', True, cor_balas)
+        tela.blit(texto_balas, (10, ALTURA - texto_balas.get_height() - 10))
+
 
 def executar_jogo(nome_jogador):
     pygame.init()
+    interface = Interface()
     tocar_musica_de_fundo()
 
     tela = pygame.display.set_mode((LARGURA, ALTURA))
@@ -43,9 +79,6 @@ def executar_jogo(nome_jogador):
     img_vilao = carregar_personagem("vilao.png", tamanho=(80, 80))
     img_moeda = carregar_personagem("moeda.png", tamanho=(40, 40))
     img_vilao_forte = carregar_personagem("vilao_forte.png", tamanho=(100, 100))
-
-    fonte = pygame.font.SysFont("Arial", 24)
-    fonte_aviso = pygame.font.SysFont("Arial", 28, bold=True)
 
     jogador = Jogador(img_bruxo)
     feitiços = []
@@ -65,9 +98,6 @@ def executar_jogo(nome_jogador):
     tempo_para_viloes_fortes = tempo_para_viloes_atirarem + 20
     invulneravel_ate = start_time + 10
     transicao_duracao = 3
-    aviso_inicial_mostrado = False
-    tempo_inicio_aviso_tiro = None
-
 
     rodando = True
 
@@ -211,41 +241,12 @@ def executar_jogo(nome_jogador):
         for t in tiros_vilao: pygame.draw.rect(tela, AMARELO, t.rect)
         for moeda in moedas: moeda.desenhar(tela)
 
-        desenhar_barra_vida(tela, jogador.vida)
-        tela.blit(fonte.render(f"Pontos: {pontuacao}", True, BRANCO), (10, 10))
-        texto_moedas = fonte.render(f'Pomos de ouro: {moedas_coletadas}', True, AMARELO)
-        tela.blit(texto_moedas, (LARGURA - texto_moedas.get_width() - 10, 10))
-
-        
-        # AVISOS DE TUTORIAL (INICIAL E DE TIRO)
-        if moedas_coletadas < 3:
-            aviso = fonte_aviso.render(f'Pegue {3 - moedas_coletadas} pomos de ouro para atirar!', True, DOURADO)
-            tela.blit(aviso, ((LARGURA - aviso.get_width()) // 2, ALTURA - 40))
-        else:
-            if not aviso_inicial_mostrado:
-                tempo_inicio_aviso_tiro = time.time()
-                aviso_inicial_mostrado = True
-
-            tempo_agora = time.time()
-            if tempo_inicio_aviso_tiro and tempo_agora - tempo_inicio_aviso_tiro <= 15:
-                aviso = fonte_aviso.render('Pressione ESPAÇO para atirar!', True, DOURADO)
-                tela.blit(aviso, ((LARGURA - aviso.get_width()) // 2, ALTURA - 40))
-
-
-        if jogador.tiros_restantes == 0 and time.time() < jogador.cooldown_ativo_ate:
-            cor_balas = VERMELHO
-        else:
-            cor_balas = AMARELO
-
-        texto_balas = fonte.render(f'Balas: {jogador.tiros_restantes}/8', True, cor_balas)
-        tela.blit(texto_balas, (10, ALTURA - texto_balas.get_height() - 10))
+        interface.atualizar(tela, jogador, pontuacao, moedas_coletadas)
 
         pygame.display.flip()
         
-        if jogador.vida<=0:
-            rodando =False
-
-    
+        if jogador.vida <= 0:
+            rodando = False
             tela_game_over()
 
     from core.ranking import salvar_pontuacao, exibir_ranking
