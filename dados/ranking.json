@@ -1,5 +1,9 @@
 [
     {
+        "nome": "Juliana",
+        "pontos": 305
+    },
+    {
         "nome": "jh",
         "pontos": 250
     },
@@ -26,9 +30,5 @@
     {
         "nome": "j",
         "pontos": 10
-    },
-    {
-        "nome": "jjj",
-        "pontos": 0
     }
 ]
